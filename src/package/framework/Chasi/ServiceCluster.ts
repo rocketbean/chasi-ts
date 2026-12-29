@@ -1,3 +1,4 @@
+import fs from "fs";
 import { serviceClusterConfig } from "../Interfaces.js";
 import Session from "./Session.js";
 import cluster, { Worker as ClusterWorker } from "cluster";
@@ -5,6 +6,7 @@ import Storage from "./Storage.js";
 import Pipeline from "./Pipeline.js"
 import StreamBucket from "./StreamBucket.js";
 import { PIPE_DELIM } from "./PipeHandler.js";
+import { START_FAILED } from "./Start.js";
 export type ServicePipeProp = {
   service: string;
   action: string;
@@ -239,18 +241,40 @@ export default class ServiceCluster {
           // First worker forked becomes the lead.
           if (this.leadWorkerId === null) this.leadWorkerId = worker.id;
         });
-        cluster.on("exit", (deadWorker: ClusterWorker) => {
+        // Workers that listened at least once. As long as there is none, a worker that fails means that the app can't start.
+        const listened = new Set<number>();
+        cluster.on("listening", (worker: ClusterWorker) => listened.add(worker.id));
+        const giveUp = () => {
+          if (this.shuttingDown) return;
+          this.shuttingDown = true;
+          this.storage.destroy();
+          for (const worker of this.workers) {
+            try { worker.process.kill("SIGKILL"); } catch { /* already gone */ }
+          }
+          fs.writeSync(process.stderr.fd, "Chasi did not start, because a worker could not start.\n");
+          process.exitCode = 1;
+          setTimeout(() => process.exit(1), 200);
+        };
+        cluster.on("exit", (deadWorker: ClusterWorker, code: number | null) => {
           this.workers = this.workers.filter((w) => w.id !== deadWorker.id);
           this.pids = this.pids.filter((p) => p !== `${deadWorker.process.pid}`);
           this.ids = this.ids.filter((id) => id !== `${deadWorker.id}`);
           // During shutdown an exiting worker must NOT be replaced — otherwise
           // the re-fork keeps rebinding the port and the runtime never stops.
           if (this.shuttingDown) return;
+          if (code && !listened.size) return giveUp();
           // Restore the correct lead flag before re-forking so the replacement
           // worker inherits the same role as the one that crashed.
-          process.env["lead"] = deadWorker.id === this.leadWorkerId ? "1" : "0";
-          const newWorker = cluster.fork(this.forkOpts);
-          if (deadWorker.id === this.leadWorkerId) this.leadWorkerId = newWorker.id;
+          const lead = deadWorker.id === this.leadWorkerId;
+          const replace = () => {
+            if (this.shuttingDown) return;
+            process.env["lead"] = lead ? "1" : "0";
+            const newWorker = cluster.fork(this.forkOpts);
+            if (lead) this.leadWorkerId = newWorker.id;
+          };
+          // a replacement that can't start is tried again, but not as fast as the computer can
+          if (code && !listened.has(deadWorker.id)) setTimeout(replace, 1000);
+          else replace();
         });
 
         const shutdown = () => {
@@ -271,7 +295,12 @@ export default class ServiceCluster {
         };
         process.once("SIGTERM", shutdown);
         process.once("SIGINT", shutdown);
-        cluster.on("message", (_worker: ClusterWorker, _m: unknown) => {});
+        cluster.on("message", (worker: ClusterWorker, message: unknown) => {
+          if (message !== START_FAILED) return;
+          if (!listened.size) return giveUp();
+          // On Windows a worker can't end while it still reads from this pipe, so it would never be replaced.
+          (worker.process.stdio[4] as unknown as { destroy(): void }).destroy();
+        });
         res(1);
       } catch (e: unknown) {
         console.log(e);

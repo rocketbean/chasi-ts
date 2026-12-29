@@ -108,5 +108,6 @@ userSchema.methods.generateAuthToken = async function (
   return await jwt.sign({ _id: user._id.toString() }, gateway.property.key);
 };
 
-const User = Model.connect<UserInterface, UserModel>("user", userSchema, "test");
+// uses the default connection of config/database.ts; a third argument picks another one
+const User = Model.connect<UserInterface, UserModel>("user", userSchema);
 export default User;

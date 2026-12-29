@@ -13,6 +13,7 @@ import {
 import { EventEmitter } from "events";
 import Consumer from "./framework/Server/Consumer.js";
 import cluster from "cluster";
+import { failStart, started } from "./framework/Chasi/Start.js";
 import PipeHandler from "./framework/Chasi/PipeHandler.js";
 
 export class Handler extends Base {
@@ -156,7 +157,7 @@ export class Handler extends Base {
         app: this.$proxy,
       });
     } catch (e: unknown) {
-      console.log(e);
+      failStart(e);
     }
   }
 
@@ -174,7 +175,7 @@ export class Handler extends Base {
         app: this.$proxy,
       });
     } catch (e: unknown) {
-      Logger.log(e);
+      failStart(e);
     }
   }
 
@@ -213,6 +214,7 @@ export class Handler extends Base {
     }
     this.loggers.system.group("BOOT");
     await this.$app.bootup();
+    started();
     await this.$observer.emit("__ready__", {
       server: this.$app.$httpServer,
     });

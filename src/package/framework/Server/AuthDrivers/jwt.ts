@@ -14,6 +14,14 @@ export default class JWTDriver implements AuthDriver {
     this.authExceptions = this.property.AuthRouteExceptions;
   }
 
+  /** Gives back the user of a login token. Throws when the token is not valid, or when the user does not exist anymore. */
+  async verify(token: string): Promise<any> {
+    const { _id } = jwt.verify(token, this.property.key as string) as jwt.JwtPayload;
+    const user = _id ? await Models.collection[this.property.model as string].findOne({ _id }) : null;
+    if (!user) throw new Error("The user of this token does not exist.");
+    return user;
+  }
+
   authorize(ep: Endpoint, AuthRouteExceptions: RouteExceptions[]): (req: Request, res: Response, next: NextFunction) => Promise<void> {
     return async (request: Request, response: Response, next: NextFunction) => {
       try {

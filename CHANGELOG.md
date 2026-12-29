@@ -5,6 +5,58 @@ All notable changes to **chasi-ts** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- **Chasi no longer starts with a missing or publicly known login key.** Without
+  `oauthkey` it used to sign logins with `chasi-dev`, and `template.env` came with
+  `chasi`. Anyone could make a valid login with these. Now Chasi stops at the
+  start, with exit code 1, when the key of a built-in JWT driver is missing,
+  `chasi` or `chasi-dev`.
+
+  **Before you update:** if your project has no key of its own, run `npm run key`
+  once, and copy the key to every server of the same environment. Everyone then
+  has to sign in again. Projects that already have their own key change nothing.
+
+- **The sample code is safer.** An update does not change the code in `src/container`
+  of your project, so please compare it with these files:
+  - `controllers/v1/UserController.ts`: signing up and `update` only save the fields
+    `name`, `alias`, `email` and `password`. Before, a request could set every field.
+  - `services/SocketServiceProvider.ts`: the live connection needs a login token.
+    Before, everyone who could reach the server could connect, read and send.
+  - `net/web.ts`: only someone who joined a channel can send to it, and `mayJoin`
+    decides who may join.
+
+### Added
+
+- **`npm run key`** saves a random `oauthkey` in `.env`. It never replaces a key of
+  your own.
+- A warning at the start when a login key is shorter than 32 characters, except
+  with `environment=local`.
+- `verify(token)` of the JWT driver gives back the user of a login token, for example
+  for a WebSocket. The SocketServer README described it, but it did not exist.
+
+### Changed
+
+- `template.env` has an empty `oauthkey`, and a `testDatabaseName`.
+- **A start that fails now ends with exit code 1** and shows the reason. Before, it
+  ended with code 0, or the process kept running without a server, for example with a
+  missing certificate or a port in use. With clustering, Chasi stops when the first
+  workers can't start; it used to start them again and again.
+
+  **Before you update:** Docker, PM2 or your hosting can now see such a failure and
+  may restart the app. A command that Chasi runs on purpose and that ends with
+  `process.exit(0)` keeps code 0.
+- The sample user model uses the default connection instead of `test`. If you copy it
+  into a project that already has users, move them to the default database first, or
+  keep `"test"` as the third argument of `Model.connect`.
+
+### Fixed
+
+- Sample `UserController`: `index` gives back the user with the requested id, `delete`
+  deletes the user, and a user that does not exist gives 404.
+
 ## [4.3.0] - 2026-07-06
 
 A developer-tooling and lifecycle release: a typed, multi-output SDK; a headless

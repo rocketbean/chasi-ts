@@ -3,6 +3,10 @@ import Base from "../Base.js";
 import Writer from "../Logger/types/Writer.js";
 import { EventInterface } from "./Event.js";
 import Listener from "./Listener.js";
+import { failStart } from "../framework/Chasi/Start.js";
+
+/** The steps of the start. When one of them fails, the next one never runs. */
+const START_STEPS = ["__before__", "__initialize__", "__after__", "__boot__"];
 
 /**
  * Shape of `src/config/observer.ts`.
@@ -84,16 +88,25 @@ export default class Observer extends Base {
 
   async watch(key: string, instance: EventInterface): Promise<events> {
     this.$events[key] = instance;
+    const isStartStep = START_STEPS.includes(key);
     this.emitter.on(key, async (property: Record<string, unknown> = {}) => {
       Reflect.set(instance, "options", property);
       try {
         await instance.validate(property, async (): Promise<void> => {
-          await instance.onemit();
-          await instance.fire(property);
+          try {
+            await instance.onemit();
+            await instance.fire(property);
+          } catch (e: unknown) {
+            if (isStartStep) failStart(e); // the framework does not wait for this function
+            throw e;
+          }
           await instance.fireListeners();
           await instance.emitted();
         });
-      } catch (e: unknown) { /* event errors are surfaced via exception system */ }
+      } catch (e: unknown) {
+        /* event errors are surfaced via exception system */
+        if (isStartStep) failStart(e);
+      }
     });
     return this.$events;
   }

@@ -29,8 +29,10 @@ export default <AuthenticationConfig>{
        * Secret used to sign and verify JWT tokens.
        * Store this in an environment variable — never commit secrets to source control.
        * Rotating this key immediately invalidates all active sessions.
+       * `npm run key` saves a random one in `.env`. There is no default:
+       * Chasi does not start without a key.
        */
-      key: checkout(process.env.oauthkey, "chasi-dev"),
+      key: process.env.oauthkey,
 
       /**
        * Mongoose model name (from `container/models/`) representing an authenticated user.
