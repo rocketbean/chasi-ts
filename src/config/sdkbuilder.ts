@@ -1,3 +1,4 @@
+import { flag } from "../package/flag.js";
 import type { SdkBuilderConfig } from "../container/modules/SdkBuilder/SdkBuilder.types.js";
 import { terserFormatter } from "../container/modules/SdkBuilder/formatters/terser.js";
 
@@ -27,7 +28,7 @@ export default <SdkBuilderConfig>{
        * removing configuration.
        * Controlled by env var SDKBUILDER_ENABLED; defaults to false.
        */
-      enabled: checkout(process.env.SDKBUILDER_ENABLED, "true") !== "false",
+      enabled: flag(process.env.SDKBUILDER_ENABLED, true, "SDKBUILDER_ENABLED"),
 
       /**
        * Base URL injected into this SDK as `HOST`.
@@ -93,11 +94,11 @@ export default <SdkBuilderConfig>{
        * declarationFile / sourceRoot / typesRoot / formatter default in code.
        */
       typed: {
-        enabled: checkout(process.env.SDKBUILDER_TYPED, "true") !== "false",
+        enabled: flag(process.env.SDKBUILDER_TYPED, true, "SDKBUILDER_TYPED"),
         typeModule: "Chasi/Http/v1",
         responseStrategy: "auto",
         fallback: { request: "Record<string, any>", response: "any" },
-        strict: checkout(process.env.SDKBUILDER_STRICT, "false") !== "false",
+        strict: flag(process.env.SDKBUILDER_STRICT, false, "SDKBUILDER_STRICT"),
         // "inline" (default) → self-contained, portable .d.ts (types copied in,
         // no external imports). "import" → reference typeModule instead (only
         // for a monorepo / shared-types consumer that can resolve it).

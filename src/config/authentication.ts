@@ -35,6 +35,12 @@ export default <AuthenticationConfig>{
       key: process.env.oauthkey,
 
       /**
+       * How long a login lasts, such as `"12h"`, `"7d"` or `"4w"`. After that, people sign in again.
+       * The user model reads it when it makes a token. Tokens that exist already keep their own end date.
+       */
+      expiresIn: process.env.loginLifetime || "7d",
+
+      /**
        * Mongoose model name (from `container/models/`) representing an authenticated user.
        * After a successful token verification, Chasi resolves the matching document
        * and attaches it to `request.auth` so controllers can access the current user.

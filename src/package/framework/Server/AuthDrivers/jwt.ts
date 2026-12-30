@@ -5,6 +5,9 @@ import Endpoint from "../../Router/Endpoint.js";
 import { Request, Response, NextFunction } from "express";
 import { RouteExceptions } from "Chasi/Router";
 
+/** The token itself is the problem. Anything else that goes wrong is a problem of the server. */
+class InvalidToken extends Error {}
+
 export default class JWTDriver implements AuthDriver {
   public authExceptions: RouteExceptions[] = [];
   public encryptionkey: string;
@@ -16,9 +19,18 @@ export default class JWTDriver implements AuthDriver {
 
   /** Gives back the user of a login token. Throws when the token is not valid, or when the user does not exist anymore. */
   async verify(token: string): Promise<any> {
-    const { _id } = jwt.verify(token, this.property.key as string) as jwt.JwtPayload;
-    const user = _id ? await Models.collection[this.property.model as string].findOne({ _id }) : null;
-    if (!user) throw new Error("The user of this token does not exist.");
+    let _id: unknown;
+    try {
+      _id = (jwt.verify(token, this.property.key as string) as jwt.JwtPayload)._id;
+    } catch (e: unknown) {
+      throw new InvalidToken((e as Error).message);
+    }
+    if (!_id || typeof _id === "object") throw new InvalidToken("The token has no user.");
+    const user = await Models.collection[this.property.model as string].findOne({ _id }).catch((e: Error) => {
+      if (e.name === "CastError") return null; // not an id
+      throw e;
+    });
+    if (!user) throw new InvalidToken("The user of this token does not exist.");
     return user;
   }
 
@@ -34,18 +46,16 @@ export default class JWTDriver implements AuthDriver {
         });
         if (checkException < 0) {
           const _t = request.header("Authorization")?.replace("Bearer ", "") ?? "";
-          const _d = jwt.verify(_t, this.property.key as string) as jwt.JwtPayload;
-
-          const user = await Models.collection[this.property.model as string].findOne({
-            _id: _d._id,
-          });
-          (request as Request & { auth: unknown }).auth = { user, _t };
+          (request as Request & { auth: unknown }).auth = { user: await this.verify(_t), _t };
         }
-        next();
       } catch (e: unknown) {
+        const status = e instanceof InvalidToken ? 401 : 500;
+        if (status === 500) Logger.error(`Checking a login token failed: ${(e as Error)?.stack ?? e}`);
         const caveatConfig = (Caveat as unknown as Record<string, Record<string, unknown>>).config;
-        response.status(401).send(caveatConfig?.responses?.["401"]);
+        response.status(status).send(caveatConfig?.responses?.[String(status)]);
+        return;
       }
+      next();
     };
   }
 }

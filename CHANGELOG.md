@@ -27,6 +27,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     Before, everyone who could reach the server could connect, read and send.
   - `net/web.ts`: only someone who joined a channel can send to it, and `mayJoin`
     decides who may join.
+  - `models/user.ts` and `config/authentication.ts`: a login ends after 7 days, or after
+    `loginLifetime` in `.env`. Before, it never ended. Tokens from before this change have
+    no end date and keep working until the key changes (`npm run key`).
+
+- **A login token of a deleted user gives 401.** Before, the request went on with
+  `request.auth.user` set to `null`. A problem with the database now gives 500 and is
+  logged; it used to give 401.
+- **A route never starts without its middleware or controller.** With a misspelled
+  middleware the route used to run without that protection, and a controller name could
+  pick another controller whose name contains it. Chasi now does not start, and shows
+  the route, the wrong name and the names that exist. The exact controller name wins.
+
+  **Before you update:** a project with such a mistake started before, and will not
+  start now. Fix the name that the message shows.
 
 ### Added
 
@@ -48,12 +62,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Before you update:** Docker, PM2 or your hosting can now see such a failure and
   may restart the app. A command that Chasi runs on purpose and that ends with
   `process.exit(0)` keeps code 0.
+- **On/off settings in `.env` are read as real on or off**: `true`, `1`, `yes` and `on`, or
+  `false`, `0`, `no`, `off` and empty. `CLUSTER=false` used to turn clustering on. `0`, `no`
+  and empty counted as on for the other settings, and now mean off. The settings are read
+  in `src/config`, which an update does not change: copy the `flag(...)` lines from there.
+- **`await emit(...)` waits until the event is done**, also when `validate` calls `next()`
+  without `await`. A slow event can make such a request slower; leave out `await` when
+  nothing has to wait.
 - The sample user model uses the default connection instead of `test`. If you copy it
   into a project that already has users, move them to the default database first, or
   keep `"test"` as the third argument of `Model.connect`.
 
 ### Fixed
 
+- Two calls of the same event at the same time no longer see each other's `this.options`.
+- An error in an event is logged with the name of the event. It used to disappear.
+  `emit` still does not fail.
+- An event with its own `beforeEmit` and `afterEmit` runs. It never did.
+- A model that an event or service provider imports works, there and in controllers. It
+  used to stay empty in the whole app, and every protected route answered 401.
 - Sample `UserController`: `index` gives back the user with the requested id, `delete`
   deletes the user, and a user that does not exist gives 404.
 

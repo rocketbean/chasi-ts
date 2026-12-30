@@ -188,6 +188,8 @@ route.post("yourpath", "Controller@method").middleware("auth");
 route.group({ prefix: "protected", middleware: "auth" }, () => { ... });
 ```
 
+Chasi does not start when a route asks for a middleware, controller or controller method that does not exist, or for a controller name that fits several controllers. The message shows the route and the names that do exist.
+
 ---
 
 ## Architecture
@@ -401,9 +403,11 @@ events: {
 Event work runs on the async emitter, **not on the Express request/response stack**. In a controller:
 
 - **Fire-and-forget** (typical for side effects): `this.$observer.emit("authorized", { ... })` **without** `await` — the handler can call `res.json()` and the client gets a response while the event pipeline still runs.
-- **Wait for completion**: `await this.$observer.emit(...)` — use when the response must not be sent until the event finishes.
+- **Wait for completion**: `await this.$observer.emit(...)` — use when the response must not be sent until the event finishes. It waits for `fire()`, the `when()` listeners and `afterEmit`, also when `validate` calls `next()` without `await`. The events of Chasi itself, such as `__ready__`, are the exception: these do not wait.
 
-Once detached (no `await`), a failure inside `fire()` does not change an HTTP status code that was already sent; handle errors inside the event or use `await` when the client must wait.
+**`emit` never fails.** An error in an event is written to the log with the name of the event, and the app keeps running. When the caller has to know, let `fire()` catch the error and put the result in the parameters.
+
+Calls of the same event can overlap. Each call has its own `this.options`, but everything else that you keep on `this` is shared.
 
 ### Configuration (`src/config/observer.ts`)
 
@@ -688,6 +692,8 @@ AuthRouteExceptions: [
 ```
 
 ### The login key
+
+A login lasts 7 days. `loginLifetime` in `.env` changes that, for example `12h` or `4w`. Tokens without an end date, from before this setting existed, keep working until the key changes.
 
 `oauthkey` in `.env` signs every login token. Whoever knows it can sign in as anyone, so each project needs its own.
 

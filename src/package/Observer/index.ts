@@ -1,9 +1,32 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import AsyncEventEmitter from "asynchronous-emitter";
 import Base from "../Base.js";
 import Writer from "../Logger/types/Writer.js";
 import { EventInterface } from "./Event.js";
 import Listener from "./Listener.js";
-import { failStart } from "../framework/Chasi/Start.js";
+import { alreadyShown, failStart } from "../framework/Chasi/Start.js";
+
+const calls = new WeakMap<object, AsyncLocalStorage<{ options: unknown }>>();
+
+/** Calls of one event can overlap. Each of them sees its own `this.options`; the rest of the event is shared. */
+const ownOptions = (instance: EventInterface): AsyncLocalStorage<{ options: unknown }> => {
+  const known = calls.get(instance);
+  if (known) return known;
+  const call = new AsyncLocalStorage<{ options: unknown }>();
+  let outside: unknown = (instance as any).options;
+  Object.defineProperty(instance, "options", {
+    configurable: true,
+    enumerable: true,
+    get: () => (call.getStore() ?? { options: outside }).options,
+    set: (value) => {
+      const now = call.getStore();
+      if (now) now.options = value;
+      else outside = value;
+    },
+  });
+  calls.set(instance, call);
+  return call;
+};
 
 /** The steps of the start. When one of them fails, the next one never runs. */
 const START_STEPS = ["__before__", "__initialize__", "__after__", "__boot__"];
@@ -89,23 +112,40 @@ export default class Observer extends Base {
   async watch(key: string, instance: EventInterface): Promise<events> {
     this.$events[key] = instance;
     const isStartStep = START_STEPS.includes(key);
-    this.emitter.on(key, async (property: Record<string, unknown> = {}) => {
-      Reflect.set(instance, "options", property);
-      try {
-        await instance.validate(property, async (): Promise<void> => {
+    const call = ownOptions(instance);
+    this.emitter.on(key, async (options: Record<string, unknown> = {}) => {
+      const mine = { options };
+      const failed = (e: unknown) => {
+        if (isStartStep) failStart(e);
+        if (!alreadyShown(e)) Logger.error(`The event "${key}" failed: ${(e as Error)?.stack ?? e}`);
+      };
+      const running: Promise<void>[] = [];
+      const next = (): Promise<void> => {
+        const run = call.run(mine, async () => {
           try {
             await instance.onemit();
-            await instance.fire(property);
+            await instance.fire(options);
           } catch (e: unknown) {
-            if (isStartStep) failStart(e); // the framework does not wait for this function
-            throw e;
+            failed(e);
+            return;
           }
-          await instance.fireListeners();
-          await instance.emitted();
+          // the start goes on when one of these fails
+          try {
+            await instance.fireListeners();
+            await instance.emitted();
+          } catch (e: unknown) {
+            Logger.error(`A listener or afterEmit of the event "${key}" failed: ${(e as Error)?.stack ?? e}`);
+          }
         });
+        running.push(run);
+        return run;
+      };
+      try {
+        await call.run(mine, () => instance.validate(options, next));
+        // Most events call next() without await. The steps of Chasi itself start each other, so they do not wait here.
+        if (!key.startsWith("__")) await Promise.all(running);
       } catch (e: unknown) {
-        /* event errors are surfaced via exception system */
-        if (isStartStep) failStart(e);
+        failed(e);
       }
     });
     return this.$events;

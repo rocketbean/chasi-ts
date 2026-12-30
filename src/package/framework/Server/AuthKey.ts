@@ -28,6 +28,13 @@ export function checkAuthKeys(config: Iobject): string[] {
         `Run "npm run key" to save a safe oauthkey in .env, or set the key in src/config/authentication.ts.`,
     );
   }
+  // "7" would mean 7 milliseconds, so the unit has to be there
+  const wrong = drivers.find(([, d]) => d.expiresIn && !/^[1-9]\d*\s*[smhdwy]$/.test(String(d.expiresIn)));
+  if (wrong)
+    throw new Error(
+      `Chasi did not start. The login lifetime "${wrong[1].expiresIn}" of the authentication driver "${wrong[0]}" is not clear. ` +
+        `Write a number and s, m, h, d, w or y, such as 7d. It is loginLifetime in .env, or expiresIn in src/config/authentication.ts.`,
+    );
   if (config.server?.environment === "local") return [];
   return drivers
     .filter(([, d]) => (d.key as string).trim().length < SAFE_LENGTH)
