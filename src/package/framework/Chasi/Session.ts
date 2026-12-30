@@ -94,13 +94,13 @@ export default class Session {
       Writer.log = (msg: any) => process.stdout.write(String(msg));
     warnings.forEach((w) => Logger.init().warn(w)); // earlier than this the log would lose them
     if (config.server.serviceCluster.enabled) {
-      let pipe = new PipeHandler();
       global.Logger = Logger.init()
       if (Session.checkMainThread()) {
         await cluster.createCluster();
         started();
         SessionStorage.state = 1; // set storage on ready state, for logging
       } else {
+        const pipe = new PipeHandler(); // only a worker has these two pipes
         await cluster.storage.setPipe(pipe);
         return await Session.createHandler(session, config, pipe);
       }
