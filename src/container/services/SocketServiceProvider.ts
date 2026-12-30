@@ -1,4 +1,5 @@
 import { ServiceProviderInterface } from "../../package/framework/Interfaces.js";
+import Authorization from "../../package/statics/Authorization.js";
 import Provider from "../../package/framework/Services/Provider.js";
 import NetServer, { SocketRouter } from "../modules/SocketServer/NetServer.js";
 export default class SocketServiceProvider
@@ -17,6 +18,13 @@ export default class SocketServiceProvider
   async boot() {
     new SocketRouter("/", {
       container: "container/net/web",
+      // Only people with a login token can connect. Remove this only if everyone may read and send everything.
+      auth: (request) => {
+        const token =
+          request.headers.authorization?.replace("Bearer ", "") ??
+          new URL(request.url, "http://localhost").searchParams.get("token");
+        return Authorization.$drivers["dev"].verify(token ?? "");
+      },
     });
     return this.netserver;
   }

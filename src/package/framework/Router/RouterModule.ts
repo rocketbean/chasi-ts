@@ -15,11 +15,7 @@ export default class RouterModule implements ModuleInterface {
   async consume() {
     await Promise.all(
       this.routers.map(async (router: Router) => {
-        try {
-          await router.$registry.expand();
-        } catch (e) {
-          console.log(e, router.property);
-        }
+        await router.$registry.expand();
       }),
     );
   }
