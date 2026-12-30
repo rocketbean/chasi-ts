@@ -5,6 +5,26 @@ All notable changes to **chasi-ts** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.3] - 2026-12-30
+
+A tidier start for new projects, and corrected docs. The framework itself does not change, so
+an existing project does not have to update.
+
+### Changed
+
+- **The tests of Chasi itself are now in `test/framework/`.** A new project only needs the
+  small example in `test/`, and from version 1.1.1 the CLI leaves the rest out.
+- The README explains how to test your own project, and that the example needs a MongoDB.
+
+### Fixed
+
+- **The docs match version 1.1.0 of the CLI.** Two links went to a package that does not exist,
+  and some file names were wrong.
+
+### Removed
+
+- The old command `chasis` in `package.json`. The command is `chasi`.
+
 ## [4.3.2] - 2026-12-30
 
 Chasi did not start on Linux with the default settings. Please update if your server runs
