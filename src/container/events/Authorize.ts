@@ -9,7 +9,7 @@ export default class Authorize extends Event implements EventInterface {
    * next when validated
    */
   async validate(params, next) {
-    next();
+    next(); // `await emit()` waits for fire(), with or without await here
   }
 
   /**

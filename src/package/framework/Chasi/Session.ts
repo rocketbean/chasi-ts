@@ -10,6 +10,8 @@ import { Iobject } from "./../Interfaces.js";
 import PipeHandler from "./PipeHandler.js";
 import Logger from "../../Logger/index.js";
 import SessionStorage from "./Storage.js";
+import { started } from "./Start.js";
+import { checkAuthKeys } from "../Server/AuthKey.js";
 
 export default class Session {
   public id = uuidv4();
@@ -73,6 +75,9 @@ export default class Session {
     // Register the developer's Logger write-method bindings (container config)
     // before boot logging begins, so they fire on every Logger.log/info/warn/error.
     Logger.setBindings(config.container?.LoggerBindings);
+    // Before the project's own hook and before any worker, so that a bad key stops everything once.
+    // A build never answers requests, so it does not need the key. Workers were checked by the main process.
+    const warnings = !globalThis.__chasiBuild && Session.checkMainThread() ? checkAuthKeys(config) : [];
     // Build/headless mode is always single-process — force clustering off so the
     // registry + provider build() hooks run once in this process, then it exits.
     if (globalThis.__chasiBuild) config.server.serviceCluster.enabled = false;
@@ -87,11 +92,13 @@ export default class Session {
     // and isn't truncated by the process.exit(0) at the end of the build.
     if (globalThis.__chasiBuild)
       Writer.log = (msg: any) => process.stdout.write(String(msg));
+    warnings.forEach((w) => Logger.init().warn(w)); // earlier than this the log would lose them
     if (config.server.serviceCluster.enabled) {
       let pipe = new PipeHandler();
       global.Logger = Logger.init()
       if (Session.checkMainThread()) {
         await cluster.createCluster();
+        started();
         SessionStorage.state = 1; // set storage on ready state, for logging
       } else {
         await cluster.storage.setPipe(pipe);

@@ -24,6 +24,10 @@ SocketServiceProvider
 async boot() {
   new SocketRouter("/", {
     container: "container/net/web",  // event handler file
+    auth: (request) => {             // who may connect, see "Auth" below
+      const token = new URL(request.url, "http://localhost").searchParams.get("token");
+      return Authorization.$drivers["dev"].verify(token ?? "");
+    },
     heartbeat: 30000,                // ping clients every 30s (0 = off)
   });
   return this.netserver;
@@ -52,7 +56,8 @@ export default (server: SocketRouter) => {
 ### 3. Connect from the browser
 
 ```js
-const ws = new WebSocket("ws://localhost:3000/");
+// `token` is the one from POST /api/users/signin
+const ws = new WebSocket(`ws://localhost:3010/?token=${encodeURIComponent(token)}`);
 
 ws.onopen = () => {
   ws.send(JSON.stringify({ event: "my:event", payload: { hello: "world" } }));
@@ -88,7 +93,7 @@ All messages are JSON with `event` and `payload` fields.
 new SocketRouter("/path", {
   container: "container/net/myEvents",  // required
   heartbeat: 30000,                     // ms between pings; 0 to disable (default: 30000)
-  auth: async (request) => {            // optional — throw to reject with 401
+  auth: async (request) => {            // throw to reject with 401; without it, everyone can connect
     const token = new URL(request.url, "http://x").searchParams.get("token");
     if (!token) throw new Error("missing token");
     return await Authorization.$drivers["dev"].verify(token);
@@ -99,6 +104,12 @@ new SocketRouter("/path", {
 ### Auth
 
 When `auth` is provided it runs before the WebSocket handshake. Return the user object to allow the connection — it becomes `client.user` in all handlers. Throw anything to reject with HTTP 401.
+
+`Authorization.$drivers["dev"].verify(token)` gives back the user of a login token of the driver `dev` in `config/authentication.ts`. It throws when the token is not valid or when the user does not exist anymore. Import `Authorization` from `package/statics/Authorization.js`. A driver with its own `handler` needs its own `verify`.
+
+**Without `auth`, everyone who can reach the server can connect, read and send.** Signing in happens once, when the connection opens: a connection that is already open stays open when the user is deleted.
+
+A browser can't send an `Authorization` header with a WebSocket, so the token is in the address. Addresses can end up in the logs of a proxy, so use `wss://` and keep the query string out of those logs. Other programs can send the header instead; the sample accepts both.
 
 ```ts
 server.on("connect", (_, client) => {
@@ -150,9 +161,9 @@ const ch = Channel.get("room-1");
 
 | Client sends | Payload | Effect |
 |---|---|---|
-| `channel:join` | `{ name }` | Subscribes client to the named channel |
+| `channel:join` | `{ name }` | Subscribes client to the named channel, if `mayJoin` in `web.ts` allows it |
 | `channel:leave` | `{ name }` | Unsubscribes client |
-| `channel:send` | `{ name, data }` | Broadcasts `data` to all channel subscribers |
+| `channel:send` | `{ name, data }` | Broadcasts `data` to all channel subscribers. Only for clients that joined the channel |
 
 ---
 

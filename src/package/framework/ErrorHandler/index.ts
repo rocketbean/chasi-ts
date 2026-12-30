@@ -1,3 +1,4 @@
+import { alreadyShown, watchStart } from "../Chasi/Start.js";
 import Base from "../../Base.js";
 import chalk from "chalk";
 import Exception from "./Exception.js";
@@ -75,12 +76,14 @@ export default class ErrorHandler extends Base {
       );
     });
 
+    watchStart();
+
     process.on("uncaughtException", (err: Error) => {
-      console.error(err);
+      if (!alreadyShown(err)) console.error(err);
     });
 
     process.on("unhandledRejection", (reason: unknown) => {
-      console.error(reason);
+      if (!alreadyShown(reason)) console.error(reason);
     });
   }
 

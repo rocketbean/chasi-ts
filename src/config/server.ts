@@ -1,3 +1,4 @@
+import { flag } from "../package/flag.js";
 import { serverConfig } from "../package/framework/Interfaces.js";
 import os from "os";
 
@@ -81,7 +82,7 @@ export default <serverConfig>{
      * Enables worker process clustering.
      * `false` runs the app in a single process (default for development).
      */
-    enabled: checkout(process.env.CLUSTER, false),
+    enabled: flag(process.env.CLUSTER, false, "CLUSTER"),
 
     /**
      * Tracks memory heap usage across workers and logs it periodically.

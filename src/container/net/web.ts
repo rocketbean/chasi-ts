@@ -1,6 +1,18 @@
 import { SocketRouter } from "../modules/SocketServer/NetServer.js";
 import Channel from "../modules/SocketServer/lib/Channel.js";
 
+/**
+ * Who may join a channel? Everyone who is signed in, in this example. In a real app, look here if `client.user` belongs
+ * to the channel, for example if it is a member of the chat room with this name.
+ */
+const mayJoin = (client, _name: string): boolean => Boolean(client.user);
+
+const joined = (client, name: string): boolean => {
+  const ch = Channel.get(name);
+  return Boolean(ch && ch.clients.some((c) => c.id === client.id));
+};
+
+/** Only people who are signed in get here: see `auth` in container/services/SocketServiceProvider.ts. */
 export default (server: SocketRouter) => {
   // ── Lifecycle ─────────────────────────────────────────────────────────
   server.on("connect", (_, client) => {
@@ -22,6 +34,7 @@ export default (server: SocketRouter) => {
     if (!client) return;
     const name = payload?.name;
     if (!name) return client.sendEvent("error", { message: "channel name required" });
+    if (!mayJoin(client, name)) return client.sendEvent("error", { message: `you can't join channel "${name}"` });
     const ch = Channel._create(name, { path: server.path });
     ch.subscribe(client);
     client.sendEvent("channel:joined", { name });
@@ -43,9 +56,9 @@ export default (server: SocketRouter) => {
     const name = payload?.name;
     const data = payload?.data;
     if (!name) return client.sendEvent("error", { message: "channel name required" });
-    const ch = Channel.get(name);
-    if (!ch) return client.sendEvent("error", { message: `channel "${name}" not found` });
-    ch.send(data, { path: server.path });
+    // the same answer for a channel that does not exist, so that nobody can find out which ones do
+    if (!joined(client, name)) return client.sendEvent("error", { message: `join channel "${name}" first` });
+    Channel.get(name).send(data, { path: server.path });
   });
 
   // ── Ping / pong (manual, separate from WS protocol heartbeat) ─────────

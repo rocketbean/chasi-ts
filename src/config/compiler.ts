@@ -1,3 +1,4 @@
+import { flag } from "../package/flag.js";
 import { resolve, join } from "path";
 import {
   CompilerEngineConfig,
@@ -32,7 +33,7 @@ const config: CompilerEngineConfig = {
    * Overridable via the `CHASI_COMPILER=false` env var (test envs set this to
    * skip the build — replacing the old `testMode` coupling).
    */
-  enabled: checkout(process.env.CHASI_COMPILER, "true") !== "false",
+  enabled: flag(process.env.CHASI_COMPILER, true, "CHASI_COMPILER"),
 
   /**
    * List of Vite engine instances to manage.

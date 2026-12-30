@@ -186,9 +186,11 @@ export default (async () => {
     const source = sources.shift();
 
     if (isObject(target) && isObject(source)) {
-      for (const key in source) {
+      for (const key of Object.keys(source)) {
+        // "__proto__" would lead to Object.prototype, which all objects share
+        if (["__proto__", "constructor", "prototype"].includes(key)) continue;
         if (isObject(source[key])) {
-          if (!target[key]) Object.assign(target, { [key]: {} });
+          if (!isObject(target[key])) Object.assign(target, { [key]: {} });
           __deepMerge(target[key], source[key]);
         } else {
           Object.assign(target, { [key]: source[key] });

@@ -14,6 +14,7 @@
     "build": "tsc && npm run copy:assets && node ./dist/build.js",
     "dev": "tsc-watch --resolveJsonModule --onSuccess  \"node ./dist/server.js -e ts  --experimental-top-level-await \"",
     "dev:html": "npm run copy:assets && nodemon ./dist/server.js -e html,js,css,vue --experimental-top-level-await",
+    "key": "node ./scripts/key.mjs",
     "copy:assets": "cpy \"src/container/html/**\" \"dist/container/html\" && (cpy \"src/container/prisma/client/**\" \"dist/container/prisma/client\" || true)",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

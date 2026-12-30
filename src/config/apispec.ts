@@ -1,3 +1,4 @@
+import { flag } from "../package/flag.js";
 import type { ApiSpecConfig } from "../container/modules/ApiSpecs/ApiSpec.types.js";
 
 export default <ApiSpecConfig>{
@@ -6,7 +7,7 @@ export default <ApiSpecConfig>{
    * Set to `false` to disable without removing configuration.
    * Controlled by env var APISPEC_ENABLED; defaults to true.
    */
-  enabled: checkout(process.env.APISPEC_ENABLED, "true") !== "false",
+  enabled: flag(process.env.APISPEC_ENABLED, true, "APISPEC_ENABLED"),
 
   /**
    * Output file configuration.

@@ -3,6 +3,7 @@ import Endpoint from "./Endpoint.js";
 import Group from "./Group.js";
 import Router from "./Router.js";
 import Base from "../../Base.js";
+import { controllerMessage, unknownMiddlewareMessage } from "../../bootErrors.js";
 import { RouterConfigInterface } from "Chasi/Router";
 import Authentication from "../Server/Authentication.js";
 export default class Registry extends Base {
@@ -93,19 +94,16 @@ export default class Registry extends Base {
     await Promise.all(
       this.routes.map(async (ep: Endpoint, _index: number) => {
         if (!ep.registered) {
-          try {
-            await this.setRouterLayer(ep);
-            await this.consumeRouteGroup(ep);
-            this.constructEndpoint(ep);
-            this.bindMiddlewares(ep);
-            this.bindMethods(ep);
-            ep.path = ep.path.replace("//", "/");
-            ep.uPath = ep.property.method + ep.path.replace("//", "/");
-            this.pullDynamicRoute(ep);
-            ep.registered = true;
-          } catch (e) {
-            Caveat.handle({ message: e, interpose: 2 });
-          }
+          // An error in here stops the start: a route must not go live without its middleware or controller.
+          await this.setRouterLayer(ep);
+          await this.consumeRouteGroup(ep);
+          this.constructEndpoint(ep);
+          await this.bindMiddlewares(ep);
+          this.bindMethods(ep);
+          ep.path = ep.path.replace("//", "/");
+          ep.uPath = ep.property.method + ep.path.replace("//", "/");
+          this.pullDynamicRoute(ep);
+          ep.registered = true;
         }
       }),
     );
@@ -147,14 +145,7 @@ export default class Registry extends Base {
     }
     ep.middlewares.map((mw: string) => {
       if (!(mw in Router.Middlewares)) {
-        ep.addException(
-          Caveat.handle({
-            message: `undefined Middleware ${mw}`,
-            interpose: 2,
-            showStack: false,
-            hide: true,
-          }),
-        );
+        throw new Error(unknownMiddlewareMessage(this.routeName(ep), mw, Object.keys(Router.Middlewares)));
       } else {
         if(!ep.excludeFromMw.includes(mw))
           ep.$middlewares.push(Router.Middlewares[mw])
@@ -196,40 +187,26 @@ export default class Registry extends Base {
    * @param ep [Endpoint] class that handles the route
    */
   bindMethods(ep: Endpoint) {
-    try {
-      if (typeof ep.property.controller == "string") {
-        if (!ep.controller.includes("/")) {
-          // Resolve a bare controller name within THIS router's own
-          // ControllerDir(s) — not the global default — so a router that points
-          // its ControllerDir at e.g. "container/controllers/v2" finds
-          // v2/UserController without the caller hard-coding the "v2/" prefix.
-          ep.controller = this.resolveControllerDir(ep.controller);
-        }
+    if (typeof ep.property.controller !== "string") return;
+    const given = ep.controller ?? "";
+    // Resolve a bare controller name within THIS router's own
+    // ControllerDir(s) — not the global default — so a router that points
+    // its ControllerDir at e.g. "container/controllers/v2" finds
+    // v2/UserController without the caller hard-coding the "v2/" prefix.
+    if (given && !given.includes("/")) ep.controller = this.resolveControllerDir(given);
 
-        let controller = Object.keys(Router.Controllers).find((key) =>
-          key.toLowerCase().includes(ep.controller.toLowerCase()));
-        ep.$controller = Router.Controllers[controller].instance;
-        ep.$method = Router.Controllers[controller].instance[ep.method].bind(
-          Router.Controllers[controller].instance,
-        );
-      }
-    } catch (e) {
-      ep.addException(
-        Caveat.handle({
-          message: `Error Binding ControllerMethods ${ep.controller}::${ep.method} `,
-          interpose: 2,
-          showStack: true,
-        }),
-      );
-    }
+    const { exact, partial } = given ? this.findControllers(ep.controller) : { exact: [], partial: [] };
+    const found = exact.length ? exact : partial;
+    if (found.length !== 1)
+      throw new Error(controllerMessage(this.routeName(ep), given, found, Object.keys(Router.Controllers)));
+
+    const { instance } = Router.Controllers[found[0]];
+    if (typeof instance[ep.method] !== "function")
+      throw new Error(`Chasi did not start: the route ${this.routeName(ep)} asks for the method "${ep.method}", which ${found[0]} does not have.`);
+    ep.$controller = instance;
+    ep.$method = instance[ep.method].bind(instance);
   }
 
-  /***
-   * binding [Controller]class and method
-   * connected to the [Endpoint]class
-   * if the route is appointed to a controller
-   * @param ep [Endpoint] class that handles the route
-   */
   /***
    * Resolve a bare controller name against this router's own `ControllerDir(s)`
    * (the same dirs its controllers were registered from), so per-router
@@ -245,14 +222,26 @@ export default class Registry extends Base {
       : configured
         ? [configured]
         : [];
-    const registered = Object.keys(Router.Controllers);
-    for (const dir of dirs) {
-      const candidate = `${dir}/${name}`;
-      if (registered.some((key) => key.toLowerCase().includes(candidate.toLowerCase()))) {
-        return candidate;
-      }
-    }
+    const candidates = dirs.map((dir) => ({ path: `${dir}/${name}`, ...this.findControllers(`${dir}/${name}`) }));
+    // a controller with exactly this name wins, also when it is in a later dir
+    const best = candidates.find((c) => c.exact.length) ?? candidates.find((c) => c.partial.length);
+    if (best) return best.path;
     return `${Router.defaultControllerDir}/${name}`;
+  }
+
+  /** The controllers with exactly this name or path, and those whose path only contains it. */
+  private findControllers(name: string): { exact: string[]; partial: string[] } {
+    const wanted = name.toLowerCase();
+    const keys = Object.keys(Router.Controllers);
+    const plain = (key: string) => key.toLowerCase().replace(/\.[jt]s$/, "");
+    return {
+      exact: keys.filter((key) => plain(key) === wanted || plain(key).endsWith(`/${wanted}`)),
+      partial: keys.filter((key) => plain(key).includes(wanted)),
+    };
+  }
+
+  private routeName(ep: Endpoint): string {
+    return `[${String(ep.property.method).toUpperCase()}] ${ep.path}`;
   }
 
   sanitizeRoute(str: string, _log: boolean = false) {

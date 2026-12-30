@@ -30,6 +30,9 @@ export type AuthDriverConfig = {
    */
   key: string;
 
+  /** How long a login lasts, such as `"12h"`, `"7d"` or `"4w"`. Without it, logins never end. */
+  expiresIn?: string;
+
   /**
    * Name of the Mongoose model (from `container/models/`) that represents
    * an authenticated user. Chasi attaches the resolved document to

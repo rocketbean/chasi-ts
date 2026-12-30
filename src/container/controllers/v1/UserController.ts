@@ -3,6 +3,22 @@ import Model from "../../../package/statics/Model.js";
 import bc from "bcryptjs";
 import type { User } from "Chasi/Http/v1";
 
+/**
+ * The fields that people may set on a user. Everything else in the request is ignored.
+ * Add your own fields here, but never one that gives rights, such as a role.
+ */
+const WRITABLE = ["name", "alias", "email", "password"];
+
+const writable = (body: Record<string, unknown> = {}) =>
+  Object.fromEntries(Object.entries(body).filter(([field]) => WRITABLE.includes(field)));
+
+/** Chasi looks up ":user" in the path and puts the result in "__user". */
+const found = (request) => {
+  const user = request.params.__user;
+  if (!user) throw { status: 404, message: "User not found" };
+  return user;
+};
+
 export default class UserController extends Controller {
   get user() {
     return this.models.user;
@@ -22,7 +38,7 @@ export default class UserController extends Controller {
         message: "Email already exists"
       }
     }
-    return await this.user.create({...request.body})
+    return await this.user.create(writable(request.body))
   }
 
 
@@ -32,7 +48,7 @@ export default class UserController extends Controller {
    * @return {Object} translated as [ExpressResponse] Object
    * */
   async index(request, response) {
-    return await this.user.findOne({id: request.params.user})
+    return found(request);
   }
 
   /**
@@ -51,7 +67,8 @@ export default class UserController extends Controller {
    *
    * */
   async delete(request, response) {
-    return await request.params.__user.delete()
+    const { deletedCount } = await found(request).deleteOne();
+    return deletedCount === 1;
   }
 
   /**
@@ -60,9 +77,8 @@ export default class UserController extends Controller {
    * @return {Object} translated as [ExpressResponse] Object
    * */
   async update(request, response) {
-    let user = request.params.__user;
-    // maybe add some validations here ?
-    user = Object.assign(user, request.body)
+    // check here if the signed-in user (request.auth.user) may change this one
+    const user = Object.assign(found(request), writable(request.body));
     return await user.save();
   }
 

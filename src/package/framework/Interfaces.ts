@@ -4,6 +4,8 @@ export * from "./Server/Server.types.js";
 export interface AuthDriver {
   property: Iobject;
   authorize: Function;
+  /** Gives back the user of a login token, or throws. For connections that have no route, such as WebSockets. */
+  verify?: (token: string) => Promise<any>;
 }
 export interface ModuleInterface {}
 
