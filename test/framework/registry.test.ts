@@ -3,8 +3,8 @@ import { expect, test, vi } from "vitest";
 /** CHA-6: which controller a route gets, whatever loads first. */
 const writer = new Proxy({}, { get: () => () => {} });
 vi.stubGlobal("Logger", { writer: () => writer, writers: new Proxy({}, { get: () => writer }), error: () => {}, log: () => {} });
-const { default: Registry } = await import("../src/package/framework/Router/Registry");
-const { default: Router } = await import("../src/package/framework/Router/Router");
+const { default: Registry } = await import("../../src/package/framework/Router/Registry");
+const { default: Router } = await import("../../src/package/framework/Router/Router");
 
 const pick = (names: string[], wanted: string) => {
   Router.Controllers = Object.fromEntries(names.map((n) => [`container/controllers/${n}`, { instance: { index: () => n } }]));
