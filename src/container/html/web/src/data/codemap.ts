@@ -1,8 +1,8 @@
 export const codemap = {
   installation: {
-    npm: `$ npm init @rocketbean/chasi-ts`,
-    installcli: `$ npm i -g @rocketbean/create-chasi`,
-    cli: `$ chasi init`
+    npm: `$ npm init @rocketbean/chasi-ts my-app`,
+    installcli: `$ npm i -g @rocketbean/create-chasi-ts`,
+    cli: `$ chasi init my-app`
   },
   gettingStarted: {
     localBoot: `$ npm run dev`,

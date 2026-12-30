@@ -45,13 +45,15 @@ OR
 
 **via npm init (recommended)**
 ```bash
-npm init @rocketbean/chasi-ts
+npm init @rocketbean/chasi-ts my-app
 ```
+
+This makes a new folder, installs the packages, and makes `.env` with your login key.
 
 **via chasi-cli**
 ```bash
 npm i -g @rocketbean/create-chasi-ts
-chasi init
+chasi init my-app
 ```
 
 **via GitHub**
@@ -65,7 +67,7 @@ npm install
 
 ## Getting Started
 
-1. Copy the environment template, and make the key that signs your logins:
+1. If you installed via GitHub, copy the environment template, and make the key that signs your logins:
    ```bash
    cp template.env .env
    npm run key
@@ -117,12 +119,14 @@ TypeScript compiles to `dist/` (ES modules — `NodeNext`, ESNext target). The `
 
 ## CLI
 
-Install the Chasi CLI globally or use it via `npx`:
+Install the Chasi CLI globally:
 
 ```bash
 npm i -g @rocketbean/create-chasi-ts
-# or use npx chasi <command>
 ```
+
+It is also part of every Chasi project, so inside your project you can use `npx chasi <command>` without installing it.
+`chasi create --help` shows everything.
 
 ### Create a Controller
 ```bash
@@ -170,13 +174,13 @@ ServiceBootstrap: {
 ### Create a Middleware
 ```bash
 chasi create -w AuthMiddleware
-# → src/container/middlewares/AuthMiddleware.ts
+# → src/container/middlewares/AuthMiddleware.mw.ts
 ```
 
 Register it in `src/config/container.ts` under `middlewares`:
 ```ts
 middlewares: {
-  auth: "./container/middlewares/AuthMiddleware",
+  auth: "./container/middlewares/AuthMiddleware.mw",
 }
 ```
 

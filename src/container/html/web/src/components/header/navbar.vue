@@ -7,7 +7,7 @@
     <div class="navbar-item navbar-end ">
       <div class="buttons">
         <a class="button  is-info is-small is-dark" href = "https://github.com/rocketbean/chasi-ts" target="new">Github</a>
-        <a class="button is-info is-small is-dark" href = "https://www.npmjs.com/package/@rocketbean/create-chasi" target = "new">CLI</a>
+        <a class="button is-info is-small is-dark" href = "https://www.npmjs.com/package/@rocketbean/create-chasi-ts" target = "new">CLI</a>
         <button class="button  button-round  is-success  is-dark" @click = "openAbout">
           <span class="material-symbols-rounded" >
             account_circle
