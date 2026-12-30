@@ -1,4 +1,5 @@
-import { createReadStream, createWriteStream } from "fs";
+import { createWriteStream } from "fs";
+import { Socket } from "net";
 import { Writable } from "stream";
 import { PassThrough } from "stream";
 import { EventEmitter } from "events"
@@ -42,12 +43,10 @@ export default class PipeHandler extends EventEmitter {
     super();
     this.writer = new WriteStream({ fd: 3 });
 
-    this.reader = createReadStream(null, {
-      fd: 4,
-      highWaterMark: 200,
-      autoClose: true,
-      emitClose: true
-    });
+    // A socket and not a file stream: a file stream waits for data in
+    // a thread, and the process can't end as long as that thread waits.
+    this.reader = new Socket({ fd: 4, readable: true, writable: false });
+    this.reader.on("error", () => { /* the main process is gone */ });
     this.setReader();
   }
 
@@ -63,8 +62,9 @@ export default class PipeHandler extends EventEmitter {
   setReader() {
     const { start, end } = PIPE_DELIM;
     let tunnel = new PassThrough();
-    tunnel.on("data", (chunk) => {
-      this.inbound += chunk.toString();
+    tunnel.setEncoding("utf8"); // a letter such as é can be split over two chunks
+    tunnel.on("data", (chunk: string) => {
+      this.inbound += chunk;
       let s: number;
       let e: number;
       // Drain every complete frame currently buffered. Incomplete tails stay in
