@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { flag } from "../src/package/flag";
+import { flag } from "../../src/package/flag";
 
 /** CHA-11: `CLUSTER=false` turned clustering on, because the text "false" counts as true. */
 afterEach(() => vi.restoreAllMocks());

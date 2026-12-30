@@ -220,7 +220,7 @@ src/server.ts
 | `src/container/http/` | Route definitions (`api.ts`, `chasi.ts`) |
 | `src/package/framework/` | Core framework internals |
 | `src/package/statics/` | Base classes: `Router`, `Controller`, `Model`, `Authorization` |
-| `test/` | Vitest tests using supertest |
+| `test/` | Vitest tests using supertest; those of Chasi itself are in `test/framework/` |
 
 ### Bootstrap sequence — state machine
 
@@ -724,7 +724,20 @@ npm run test                          # run all tests
 npx vitest run test/app.test.ts       # run a single file
 ```
 
-Set up a dedicated test environment file at `test/.env.test`:
+A new project starts with a small example: `test/tests/routes.test.ts` signs up a user, signs in, and
+checks the answers. `test/app.test.ts` runs it. Copy that file for your own routes.
+
+**The example needs a MongoDB** on `localhost:27017`, and uses the database `chasi_test` there. Without it, the
+sign-up and sign-in tests fail with code 500. With [Docker](https://www.docker.com) you can start one like this:
+
+```bash
+docker run -d --name chasi-mongo -p 127.0.0.1:27017:27017 mongo:8
+```
+
+The tests of Chasi itself are in `test/framework/`. They are only in the repository of Chasi: `chasi init` leaves
+them out.
+
+The settings for the tests are in `test/.env.test`, for example:
 ```env
 NODE_ENV=test
 CHASI_COMPILER=false
