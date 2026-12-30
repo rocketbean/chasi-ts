@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach, beforeAll } from "vitest";
  * The default export of helper.ts is a promise. __deepMerge is assigned after
  * an await in there, so the tests have to wait for it.
  */
-import ready from "../src/package/helper.ts";
+import ready from "../../src/package/helper.ts";
 
 /**
  * __deepMerge prototype pollution.

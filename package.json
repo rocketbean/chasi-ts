@@ -1,13 +1,10 @@
 {
   "name": "chasi-ts",
-  "version": "4.3.2",
-  "chasiVersion": "4.3.2",
+  "version": "4.3.3",
+  "chasiVersion": "4.3.3",
   "description": "",
   "main": "dist/server.js",
   "type": "module",
-  "bin": {
-    "chasis": "node_modules/@rocketbean/create-chasi-ts/dist/chasi.js"
-  },
   "scripts": {
     "test": "vitest --config ./vitest.config.ts",
     "start": "tsc && node ./dist/server.js -e ts --experimental-top-level-await ",

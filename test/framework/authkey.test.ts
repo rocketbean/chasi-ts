@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { parse } from "dotenv";
 import { Compiled } from "./compiled";
-import { checkAuthKeys, PUBLIC_KEYS } from "../src/package/framework/Server/AuthKey";
+import { checkAuthKeys, PUBLIC_KEYS } from "../../src/package/framework/Server/AuthKey";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 
 /**

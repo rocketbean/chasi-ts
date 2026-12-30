@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 const errors: string[] = [];
 const writer = new Proxy({}, { get: () => () => {} });
 vi.stubGlobal("Logger", { writer: () => writer, writers: new Proxy({}, { get: () => writer }), error: (m: unknown) => errors.push(String(m)), log: () => {} });
-const { default: Observer } = await import("../src/package/Observer/index");
-const { default: Event } = await import("../src/package/Observer/Event");
+const { default: Observer } = await import("../../src/package/Observer/index");
+const { default: Event } = await import("../../src/package/Observer/Event");
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let seen: [string, unknown, unknown][];
