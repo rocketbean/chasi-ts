@@ -1,7 +1,7 @@
 {
   "name": "chasi-ts",
-  "version": "4.3.2",
-  "chasiVersion": "4.3.2",
+  "version": "4.3.3",
+  "chasiVersion": "4.3.3",
   "description": "",
   "main": "dist/server.js",
   "type": "module",
