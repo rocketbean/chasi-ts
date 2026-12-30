@@ -118,8 +118,9 @@ export default class ServiceCluster {
   async setMessagingProto(worker: ClusterWorker): Promise<void> {
     const pl = new Pipeline();
     const streamBucket: StreamBucket = new StreamBucket(worker, this.consumeStream.bind(this));
-    pl.on("data", (chunk: Buffer) => {
-      streamBucket.appendStreamData(chunk.toString());
+    pl.setEncoding("utf8"); // a letter such as é can be split over two chunks
+    pl.on("data", (chunk: string) => {
+      streamBucket.appendStreamData(chunk);
     });
     (worker.process.stdio[3] as NodeJS.ReadableStream).pipe(pl);
   }
@@ -226,6 +227,8 @@ export default class ServiceCluster {
         // Set TERM_COLS on the primary's process.env so every forked worker
         // inherits the correct terminal width (workers have no TTY themselves).
         process.env.TERM_COLS = String(process.stdout.columns || 100);
+        // Each worker adds one listener per event to these two, and takes it away when it ends.
+        for (const out of [process.stdout, process.stderr]) out.setMaxListeners(out.getMaxListeners() + this.config.workers);
         for (let i = 0; i < this.config.workers; i++) {
           process.env["lead"] = "0";
           if (i === 0) process.env["lead"] = "1";
@@ -233,6 +236,8 @@ export default class ServiceCluster {
         }
 
         cluster.on("fork", (worker: ClusterWorker) => {
+          // Both must be read: a worker stops for good when the pipe is full.
+          (worker.process.stdout as NodeJS.ReadableStream).pipe(process.stdout);
           (worker.process.stderr as NodeJS.ReadableStream).pipe(process.stderr);
           this.setMessagingProto(worker);
           this.workers.push(worker);

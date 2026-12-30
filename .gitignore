@@ -8,7 +8,12 @@ node_modules
 .vscode
 certs
 .env
-.log
+.env.*
+!.env.example
+!test/.env.test
+*.log
+coverage
+*.tsbuildinfo
 .session
 package-lock.json
 dist/*
