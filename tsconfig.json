@@ -28,6 +28,7 @@
     "drizzle",
     "drizzle.config.ts",
     "dist",
+    "scripts",
     "*.config.js",
     "chasi.json",
     "src/container/html",

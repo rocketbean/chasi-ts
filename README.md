@@ -66,10 +66,13 @@ npm install
 
 ## Getting Started
 
-1. Copy the environment template and fill in your values:
+1. Copy the environment template, and make the key that signs your logins:
    ```bash
    cp template.env .env
+   npm run key
    ```
+
+   > **Chasi does not start without this key.** `npm run key` saves a random `oauthkey` in `.env`. See [The login key](#the-login-key).
 
    Key variables:
    ```env
@@ -84,8 +87,8 @@ npm install
    devDatabaseName=devdb
    dbConStringDev=mongodb://localhost:27017/
 
-   # Auth
-   oauthkey=chasi
+   # Auth — filled in by "npm run key"
+   oauthkey=
    ```
 
 2. Start the development server:
@@ -106,6 +109,7 @@ npm install
 | `npm run dev:html` | Same as above, also watches HTML/CSS/JS via nodemon |
 | `npm run start` | Compile TypeScript and run the production server |
 | `npm run build` | Compile `dist`, then run each provider's `build()` hook to emit artifacts (SDK bundle + `.d.ts`, OpenAPI spec, compiled frontend) headlessly — exits non-zero on failure (CI-friendly) |
+| `npm run key` | Save a random login key (`oauthkey`) in `.env`; never replaces a key of your own |
 | `npm run test` | Run the Vitest test suite |
 
 TypeScript compiles to `dist/` (ES modules — `NodeNext`, ESNext target). The `copy:assets` step (run by `dev:html` and `build`) copies HTML templates from `src/container/html/` to `dist/container/html/`, plus any generated Prisma client.
@@ -183,6 +187,8 @@ route.post("yourpath", "Controller@method").middleware("auth");
 // or at the group level:
 route.group({ prefix: "protected", middleware: "auth" }, () => { ... });
 ```
+
+Chasi does not start when a route asks for a middleware, controller or controller method that does not exist, or for a controller name that fits several controllers. The message shows the route and the names that do exist.
 
 ---
 
@@ -397,9 +403,11 @@ events: {
 Event work runs on the async emitter, **not on the Express request/response stack**. In a controller:
 
 - **Fire-and-forget** (typical for side effects): `this.$observer.emit("authorized", { ... })` **without** `await` — the handler can call `res.json()` and the client gets a response while the event pipeline still runs.
-- **Wait for completion**: `await this.$observer.emit(...)` — use when the response must not be sent until the event finishes.
+- **Wait for completion**: `await this.$observer.emit(...)` — use when the response must not be sent until the event finishes. It waits for `fire()`, the `when()` listeners and `afterEmit`, also when `validate` calls `next()` without `await`. The events of Chasi itself, such as `__ready__`, are the exception: these do not wait.
 
-Once detached (no `await`), a failure inside `fire()` does not change an HTTP status code that was already sent; handle errors inside the event or use `await` when the client must wait.
+**`emit` never fails.** An error in an event is written to the log with the name of the event, and the app keeps running. When the caller has to know, let `fire()` catch the error and put the result in the parameters.
+
+Calls of the same event can overlap. Each call has its own `this.options`, but everything else that you keep on `this` is shared.
 
 ### Configuration (`src/config/observer.ts`)
 
@@ -682,6 +690,25 @@ AuthRouteExceptions: [
   { url: "/api/users/signup", m: "post" },
 ]
 ```
+
+### The login key
+
+A login lasts 7 days. `loginLifetime` in `.env` changes that, for example `12h` or `4w`. Tokens without an end date, from before this setting existed, keep working until the key changes.
+
+`oauthkey` in `.env` signs every login token. Whoever knows it can sign in as anyone, so each project needs its own.
+
+| In `.env` | What `npm run key` does |
+|---|---|
+| No `oauthkey`, or an empty one | Saves a new random key |
+| `chasi` or `chasi-dev` (the old sample keys) | Replaces it with a new random key |
+| A key of your own | Changes nothing, and shows a short fingerprint of it |
+
+- **At every start** Chasi checks the key of each driver in `src/config/authentication.ts` that uses the built-in JWT handler. If a key is missing or is an old sample key, Chasi stops with a message. Outside `environment=local` it also warns about keys shorter than 32 characters. `npm run build` needs no key.
+- **Where to find it:** it is a normal line in `.env`. Keep a safe copy, for example in a password manager, because `.env` is not saved in git.
+- **More servers for the same environment** need the **same** key. Copy it to their `.env` or to the settings of your hosting. The fingerprint lets you compare two servers without showing the key.
+- **Another environment**, such as staging, gets a **new** key, so its logins never work in production.
+- **When the key changes**, everyone has to sign in again. Passwords are not affected. Do not use this key to encrypt your own data, because that data would be lost with it.
+- **To change it on purpose**, empty the line and run `npm run key` again.
 
 ---
 

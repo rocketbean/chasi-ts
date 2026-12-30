@@ -15,6 +15,7 @@ export default class Model extends Models {
     schema: Schema<T, K>,
     connection: string = "_"
   ): mongoose.Model<T, K> {
+    if (!Model.$databases) return Model.later(name, () => Model.connect<T, K>(name, schema, connection));
     try {
       if (Model.$databases[connection].config.driver === "mongodb") {
         if (Model.$databases[connection]?.connection) {
@@ -28,6 +29,30 @@ export default class Model extends Models {
       Logger.log(`Model[${name}] unable to connect to Con[${connection}]`);
       Logger.log(e);
     }
+  }
+
+  /**
+   * Events and service providers load before the databases connect. A model that they import is a stand-in,
+   * which makes the real model on its first use.
+   */
+  private static later(name: string, make: () => any): any {
+    let real: any;
+    const model = () => {
+      if (!real && Model.$databases) real = make();
+      if (!real) throw new Error(`The model "${name}" can't be used yet, because its database is not connected.`);
+      return real;
+    };
+    const standIn = new Proxy(function () {}, {
+      get(_t, prop) {
+        if (prop === "modelName") return name;
+        if (prop === "then") return undefined; // so that an async function can return it
+        return model()[prop];
+      },
+      set: (_t, prop, value) => Reflect.set(model(), prop, value),
+      has: (_t, prop) => prop in model(),
+      construct: (_t, args, by) => Reflect.construct(model(), args, by === standIn ? model() : by),
+    });
+    return standIn;
   }
 
   /**

@@ -29,7 +29,7 @@ export default class Event {
   public listeners: Listener[] = [];
 
   async emitted(): Promise<void> {
-    Reflect.apply(this.props.afterEmit, this, [this.options]);
+    await (this.props.afterEmit ?? (this as any).afterEmit)?.call(this, this.options);
   }
 
   async fireListeners(): Promise<void> {
@@ -41,6 +41,6 @@ export default class Event {
   }
 
   async onemit(): Promise<void> {
-    Reflect.apply(this.props.beforeEmit, this, [this.options]);
+    await (this.props.beforeEmit ?? (this as any).beforeEmit)?.call(this, this.options);
   }
 }
