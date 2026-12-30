@@ -5,9 +5,6 @@
   "description": "",
   "main": "dist/server.js",
   "type": "module",
-  "bin": {
-    "chasis": "node_modules/@rocketbean/create-chasi-ts/dist/chasi.js"
-  },
   "scripts": {
     "test": "vitest --config ./vitest.config.ts",
     "start": "tsc && node ./dist/server.js -e ts --experimental-top-level-await ",

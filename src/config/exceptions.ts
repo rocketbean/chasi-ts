@@ -59,8 +59,7 @@ export default <ExceptionsConfig>{
 
   /**
    * Custom exception class registry.
-   * Generate a new exception with `chasi create exception {ExceptionName}`,
-   * then register it here so the framework's error-handling pipeline can
+   * Write a class that extends `ChasiException`, then register it here so the framework's error-handling pipeline can
    * resolve and instantiate it by name.
    * Paths must point to the compiled `.js` output file, not the `.ts` source.
    */
