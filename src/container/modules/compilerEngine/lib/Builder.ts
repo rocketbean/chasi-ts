@@ -5,7 +5,6 @@ import prodBundler from "./prodBundler.js";
 import { pathToFileURL } from "url";
 import { builderConfig } from "../compiler.js";
 import { BundlerInterface } from "./Bundler.js";
-import { exit } from "process";
 import fs from "fs";
 import path from "path";
 
@@ -51,18 +50,12 @@ export default class Builder implements BuilderInterface {
     ctx: builderConfig,
   ): Promise<void> {
     let conf = getConfig("compiler");
-    if (conf.enabled) {
-      try {
-        if (ctx.environment !== "dev") {
-          let builderConfig = (await Builder.getConfigs(ctx)) as UserConfig;
-          await prodBundler.clientBuild(ctx, builderConfig);
-          await prodBundler.serverBuild(ctx, builderConfig);
-          await Builder.sanitize(ctx)
-        }
-      } catch (e) {
-        console.log(e);
-        exit();
-      }
+    // an error goes on to whoever builds: the start and `npm run build` then stop with code 1
+    if (conf.enabled && ctx.environment !== "dev") {
+      let builderConfig = (await Builder.getConfigs(ctx)) as UserConfig;
+      await prodBundler.clientBuild(ctx, builderConfig);
+      await prodBundler.serverBuild(ctx, builderConfig);
+      await Builder.sanitize(ctx)
     }
   }
 

@@ -5,6 +5,23 @@ All notable changes to **chasi-ts** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.2] - 2026-12-30
+
+Chasi did not start on Linux with the default settings. Please update if your server runs
+there.
+
+### Fixed
+
+- **Chasi starts on Linux with the default settings.** The front end imported
+  `./App.vue`, but the file is called `app.vue`. Windows does not mind, Linux does: the
+  front-end build failed, and Chasi ended without starting.
+- **A failed front-end build is no longer reported as a success.** `npm run build`, and
+  the start of the server, now end with exit code 1, so that pipelines, Docker and
+  hosting platforms notice. Before, they ended with 0.
+
+  An update does not change the code in `src/container` of your project, so please
+  compare it with `modules/compilerEngine/lib/Builder.ts` and `html/web/src/main.js`.
+
 ## [4.3.1] - 2026-12-30
 
 Fixes for cluster mode (`CLUSTER=true`). Projects that run in one process do not change.

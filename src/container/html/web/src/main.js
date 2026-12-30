@@ -1,6 +1,6 @@
 import { createSSRApp } from "vue"
 import { createPinia } from "pinia"
-import App from "./App.vue"
+import App from "./app.vue"
 import { createRouter } from "./router.js"
 import loadPlugins from "./plugins.js"
 import "@/assets/bulma/css/bulma.css"
