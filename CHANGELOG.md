@@ -5,7 +5,23 @@ All notable changes to **chasi-ts** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.3.1] - 2026-12-30
+
+Fixes for cluster mode (`CLUSTER=true`). Projects that run in one process do not change.
+
+### Fixed
+
+- **A worker no longer freezes after it has printed about 100 KB.** Nobody read what a
+  worker printed with `console.log`, so the worker stopped when the pipe was full. What
+  workers print is now shown in the terminal. Before, it was lost.
+- **A worker that ends by itself is replaced.** Its process used to hang, on Windows and
+  on Linux, and no new worker came.
+- **Special letters arrive whole** in live messages between workers. Letters such as é,
+  Japanese text and emoji could break in long messages.
+- **No more `MaxListenersExceededWarning`** at the start with many workers.
+- `.gitignore` also covers `.env.*`, `*.log`, `coverage` and `*.tsbuildinfo`.
+
+## [4.3.0] - 2026-12-30
 
 ### Security
 
@@ -84,7 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sample `UserController`: `index` gives back the user with the requested id, `delete`
   deletes the user, and a user that does not exist gives 404.
 
-## [4.3.0] - 2026-07-06
+## [4.3.0], first part - 2026-07-06
 
 A developer-tooling and lifecycle release: a typed, multi-output SDK; a headless
 `npm run build` artifact layer; Logger write-method bindings; per-router
